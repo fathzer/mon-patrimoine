@@ -1,7 +1,7 @@
 # mon-patrimoine
 
 [![Deploy to GitHub Pages](https://github.com/fathzer/mon-patrimoine/actions/workflows/deploy.yml/badge.svg)](https://github.com/fathzer/mon-patrimoine/actions/workflows/deploy.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPLv3-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Bun](https://img.shields.io/badge/Bun-%23000000?logo=bun&logoColor=white)](https://bun.sh/)
 [![Live app](https://img.shields.io/badge/Live%20app-GitHub%20Pages-success?logo=github)](https://fathzer.github.io/mon-patrimoine/)
@@ -18,7 +18,7 @@ Voici la structure globale :
 - Chaque type de placement (Compte courant, PEA, PER, PEE, Assurance vie, etc ...) fait l'objet d'un composant différent. Le système de modules de placement (plugins) est documenté dans [PLACEMENTS.md](PLACEMENTS.md).
 - Certaines données sont partagées par certains placements (prélèvement forfaitaire, CSG, par exemple). Elles font l'objet d'un module séparé éventuellement utilisé par les autres modules.
 - Il n'y a pas de connexion directe aux banques (ce serait trop ambitieux), tous les montants doivent pouvoir être saisis.
-- L'application garde l'historique daté de chaque placement afin de produire des graphes d'évolution brut/net (périodes 1M/6M/Année/1A/5A/10A/Max), un tableau de variations annuelles. Elle permet également d'ajouter des annotations pour mentionner des événements importants affectant le patrimoine (ex: Dons), d'effectuer des corrections rétroactives (une valeur saisie dans le passé peut être corrigée), et d'afficher en euros constants via les indices INSEE.
+- L'application garde l'historique daté de chaque placement afin de produire des graphes d'évolution brut/net (périodes 3M/6M/Année/1A/5A/10A/Max), un tableau de variations annuelles. Elle permet également d'ajouter des annotations pour mentionner des événements importants affectant le patrimoine (ex: Dons), d'effectuer des corrections rétroactives (une valeur saisie dans le passé peut être corrigée), et d'afficher en euros constants via les indices INSEE.
 - Les données sont stockées sous forme d'un simple fichier json dans le Cloud (Dropbox, Microsoft OneDrive et Google Drive sont disponibles). Des composants génériques (qui implémentent une même API) permettent l'authentification et la sauvegarde/relecture du fichier — voir [STORAGE_PROVIDERS.md](STORAGE_PROVIDERS.md).
 
 ## Notes développeurs

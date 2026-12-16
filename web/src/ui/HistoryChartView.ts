@@ -131,8 +131,8 @@ function thinSamples(dates: string[], today: string): string[] {
  * the date under the cursor into the history date field. On touch screens a
  * long press enters the same exploration mode while dragging.
  */
-type ChartPeriod = '1M' | '6M' | 'YTD' | '1A' | '5A' | '10A' | 'MAX';
-const CHART_PERIODS: ChartPeriod[] = ['1M', '6M', 'YTD', '1A', '5A', '10A', 'MAX'];
+type ChartPeriod = '3M' | '6M' | 'YTD' | '1A' | '5A' | '10A' | 'MAX';
+const CHART_PERIODS: ChartPeriod[] = ['3M', '6M', 'YTD', '1A', '5A', '10A', 'MAX'];
 
 export class HistoryChartView {
   _onPickDate: (date: string) => void;
@@ -409,7 +409,7 @@ export class HistoryChartView {
   _periodStart(period: ChartPeriod): string | null {
     const last = this._fullPoints.at(-1)?.date;
     if (!last) return null;
-    const months: Partial<Record<ChartPeriod, number>> = { '1M': 1, '6M': 6, '1A': 12, '5A': 60, '10A': 120 };
+    const months: Partial<Record<ChartPeriod, number>> = { '3M': 3, '6M': 6, '1A': 12, '5A': 60, '10A': 120 };
     if (period === 'YTD') return `${last.slice(0, 4)}-01-01`;
     const n = months[period];
     if (n == null) return null;

@@ -140,7 +140,16 @@ async function bootApp(appRoot: HTMLElement): Promise<void> {
   }
 
   await store.init();
-  if (store.state.isAuthenticated) return;
+  if (store.state.isAuthenticated) {
+    // Session restored although ?connect was requested: the connection is
+    // done, so the marker no longer belongs in the address bar.
+    if (params.has('connect')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('connect');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+    return;
+  }
   if (params.has('connect')) {
     // A named provider (?connect=dropbox) is a deep link straight into its
     // auth flow; a bare ?connect shows the picker card instead.

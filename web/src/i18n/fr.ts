@@ -210,7 +210,7 @@ export const fr = {
     chartTitle: "Évolution du patrimoine",
     chartEmpty: "Pas encore de données historiques à afficher.",
     chartDataAsOf: "Données au {date}",
-    period1M: "1M",
+    period3M: "3M",
     period6M: "6M",
     periodYTD: "Année",
     period1A: "1A",
