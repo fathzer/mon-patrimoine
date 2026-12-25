@@ -429,13 +429,14 @@ export class HistoryChartView {
     if (!start) return points;
     const last = points.at(-1)!.date;
     if (start >= last) return points.slice(-2);
-    let before: ChartPoint | undefined;
-    const visible = points.filter(p => {
-      if (p.date < start) before = p;
-      return p.date >= start;
-    });
-    const head = before ?? visible[0];
-    return [{ date: start, gross: head.gross, net: head.net }, ...visible.filter(p => p.date > start)];
+    // The state in force at `start` includes a record dated `start` itself.
+    let inForce: ChartPoint | undefined;
+    for (const p of points) {
+      if (p.date <= start) inForce = p;
+    }
+    const visible = points.filter(p => p.date > start);
+    const head = inForce ?? visible[0];
+    return [{ date: start, gross: head.gross, net: head.net }, ...visible];
   }
 
   _bindChart(container: HTMLElement, width: number): void {

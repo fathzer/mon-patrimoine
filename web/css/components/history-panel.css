@@ -523,3 +523,98 @@
   vertical-align: -0.15em;
   margin-right: 0.15rem;
 }
+
+/* --- Two-date comparison --- */
+
+.compare-dates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.compare-date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.compare-dates input[type="date"] {
+  width: auto;
+}
+
+.compare-sub {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.compare-total td {
+  font-weight: var(--font-weight-semibold);
+}
+
+.compare-grouped {
+  margin-left: auto;
+}
+
+.compare-group-row td {
+  background: var(--bg-color);
+  font-weight: var(--font-weight-semibold);
+}
+
+.compare-group-toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.compare-group-toggle::before {
+  content: '▾\00a0 ';
+}
+
+.compare-group.collapsed .compare-group-toggle::before {
+  content: '▸\00a0 ';
+}
+
+.compare-group tr:not(.compare-group-row) td:first-child {
+  padding-left: var(--space-md);
+}
+
+.compare-group.collapsed tr:not(.compare-group-row) {
+  display: none;
+}
+
+/* All four columns must fit a phone screen: the difference is the point of
+   the table, so it cannot sit behind a horizontal scroll. */
+@media (max-width: 768px) {
+  .variations-table.compare-table {
+    min-width: 0;
+    font-size: var(--font-size-xs);
+  }
+
+  .compare-table th,
+  .compare-table td {
+    padding-left: 0.2rem;
+    padding-right: 0.2rem;
+  }
+
+  .compare-table td:first-child {
+    overflow-wrap: break-word;
+  }
+
+  /* Long category names are hyphenated rather than widening the column. */
+  .compare-group-toggle {
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .compare-group tr:not(.compare-group-row) td:first-child {
+    padding-left: 0.5rem;
+  }
+}

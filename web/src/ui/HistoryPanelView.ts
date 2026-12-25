@@ -142,6 +142,7 @@ export class HistoryPanelView {
         <div id="history-chart"></div>
       </details>
       <div id="history-variations"></div>
+      <div id="history-compare"></div>
     `;
 
     this._bindEvents();
