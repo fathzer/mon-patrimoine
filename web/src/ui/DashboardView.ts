@@ -363,7 +363,10 @@ export class DashboardView {
     const variations = this._pageContent?.querySelector('#history-variations') as HTMLElement | null;
     if (variations) this._variationsView.render(variations, nominal, index);
     const compare = this._pageContent?.querySelector('#history-compare') as HTMLElement | null;
-    if (compare) this._compareView.render(compare, (from, to) => this.store.compareValues(from, to, placements));
+    if (compare) {
+      const factorFor = index ? (date: string) => index.factorFor(date) : undefined;
+      this._compareView.render(compare, (from, to) => this.store.compareValues(from, to, placements, factorFor), index != null);
+    }
   }
 
   /** A click on the chart picks the clicked date into the history date field. */

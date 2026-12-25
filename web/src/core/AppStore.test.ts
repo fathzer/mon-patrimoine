@@ -434,6 +434,18 @@ describe("AppStore compareValues (two-date comparison)", () => {
     expect(groups[1].to.gross).toBe(207);
   });
 
+  it("compares in constant euros when given a factor per date", () => {
+    const factorFor = (date: string) => date < "2025-01-01" ? 2 : 1;
+    const store = makeFilledStore();
+    const result = store.compareValues("2024-03-01", "2025-07-01", store.state.placements, factorFor);
+
+    expect(result.from.gross).toBe(1234);
+    expect(result.to.gross).toBe(357);
+    // Unchanged in nominal terms, so it lost value in constant euros.
+    expect(result.rows.find(r => r.id === "same")?.grossDelta).toBe(-7);
+    expect(result.unchangedCount).toBe(0);
+  });
+
   it("accepts the dates in any order", () => {
     const store = makeFilledStore();
     expect(store.compareValues("2025-07-01", "2024-03-01")).toEqual(store.compareValues("2024-03-01", "2025-07-01"));

@@ -241,6 +241,8 @@ export const fr = {
     compareClosed: "clôturé",
     compareNone: "Aucune différence entre ces deux dates.",
     compareUnchanged: "Actifs inchangés non affichés : {count}",
+    comparePercentHint: "Touchez une variation pour basculer entre montants et pourcentages.",
+    compareNoteConstant: "Une valeur reste celle de la dernière saisie jusqu'à la suivante. Montants en euros constants : une valeur inchangée peut donc varier. Versements et transferts ne sont pas distingués de la performance.",
     compareNote: "Une valeur reste celle de la dernière saisie jusqu'à la suivante. Montants hors inflation ; versements et transferts ne sont pas distingués de la performance.",
     annotateTitle: "Annoter la date affichée",
     annotationPlaceholder: "Ex : Don de 150 k€ aux enfants",

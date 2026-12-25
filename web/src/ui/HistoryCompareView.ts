@@ -13,6 +13,9 @@ const currency = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: '
 const signedCurrency = new Intl.NumberFormat('fr-FR', {
   style: 'currency', currency: 'EUR', maximumFractionDigits: 0, signDisplay: 'exceptZero'
 });
+const signedPercent = new Intl.NumberFormat('fr-FR', {
+  style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero'
+});
 const formatDate = (iso: string): string => new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR');
 const esc = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
@@ -32,9 +35,19 @@ const valueCell = (side: Pick<ComparisonSide, 'gross' | 'net'> | null, recordedO
     `<div class="val-net">${currency.format(side.net)}</div>${date}</td>`;
 };
 
-const deltaCell = (gross: number, net: number): string =>
-  `<td><div class="${deltaCls(gross)}">${signedCurrency.format(gross)}</div>` +
-  `<div class="${deltaCls(net)}">${signedCurrency.format(net)}</div></td>`;
+/** Relative change, or a dash when there is no positive starting amount. */
+const percent = (delta: number, base: number): string =>
+  base > 0 ? signedPercent.format(delta / base) : '—';
+
+/**
+ * The difference and percentage cells. Wide screens show both columns;
+ * narrow ones show one of them at a time, a tap switching between the two.
+ */
+const deltaCells = (gross: number, net: number, base: { gross: number; net: number } | null): string =>
+  `<td class="compare-delta"><div class="${deltaCls(gross)}">${signedCurrency.format(gross)}</div>` +
+  `<div class="${deltaCls(net)}">${signedCurrency.format(net)}</div></td>` +
+  `<td class="compare-pct"><div class="${deltaCls(gross)}">${percent(gross, base?.gross ?? 0)}</div>` +
+  `<div class="${deltaCls(net)}">${percent(net, base?.net ?? 0)}</div></td>`;
 
 const assetRow = (row: ComparisonRow): string => {
   let badge = '';
@@ -44,7 +57,7 @@ const assetRow = (row: ComparisonRow): string => {
   return `<tr><td>${esc(row.label)}<div class="compare-sub">${esc(details)}</div></td>` +
     valueCell(row.before, row.before?.recordedOn) +
     valueCell(row.after, row.after?.recordedOn) +
-    deltaCell(row.grossDelta, row.netDelta) + '</tr>';
+    deltaCells(row.grossDelta, row.netDelta, row.before) + '</tr>';
 };
 
 /** A category's foldable header line followed by its placements. */
@@ -53,7 +66,7 @@ const groupBody = (group: ComparisonGroup, collapsed: boolean): string =>
   `<tr class="compare-group-row"><td><button type="button" class="compare-group-toggle" ` +
   `data-category="${group.category}" aria-expanded="${!collapsed}">` +
   `${esc(I18n.t(`categories.${group.category}`))}</button></td>` +
-  valueCell(group.from) + valueCell(group.to) + deltaCell(group.grossDelta, group.netDelta) + '</tr>' +
+  valueCell(group.from) + valueCell(group.to) + deltaCells(group.grossDelta, group.netDelta, group.from) + '</tr>' +
   group.rows.map(assetRow).join('') + '</tbody>';
 
 /**
@@ -67,15 +80,23 @@ export class HistoryCompareView {
   _from = `${todayString().slice(0, 4)}-01-01`;
   _to = todayString();
   _grouped = UiState.load().historyCompareGrouped;
-  /** Folded categories, kept across re-renders (not persisted). */
-  _collapsed = new Set<Category>();
+  /** Unfolded categories, kept across re-renders (not persisted); all start folded. */
+  _expanded = new Set<Category>();
+  /** Narrow screens only: percentages shown in place of the differences. */
+  _showPercent = false;
 
-  render(container: HTMLElement, compare: Compare): void {
+  /** `constantEuros`: whether `compare` returns inflation-adjusted amounts. */
+  _constantEuros = false;
+
+  render(container: HTMLElement, compare: Compare, constantEuros = false): void {
+    this._constantEuros = constantEuros;
     container.innerHTML = `
       <details class="variations"${this._open ? ' open' : ''}>
         <summary class="variations-summary">${esc(I18n.t('history.compareTitle'))}
           (<span class="val-gross">${esc(I18n.t('history.varGross'))}</span> /
-          <span class="val-net">${esc(I18n.t('history.varNet'))}</span>)</summary>
+          <span class="val-net">${esc(I18n.t('history.varNet'))}</span>)${constantEuros
+            ? `<span class="variations-const-note"> — ${esc(I18n.t('history.varConstEuros'))}</span>`
+            : ''}</summary>
         <div class="compare-dates">
           <span class="compare-date">
             <label for="compare-from">${esc(I18n.t('history.compareFrom'))}</label>
@@ -126,12 +147,18 @@ export class HistoryCompareView {
     // Delegated: the table is replaced on every refresh. Folding only flips
     // classes, so nothing is recomputed and the button keeps the focus.
     result.addEventListener('click', (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.compare-group-toggle');
+      const target = event.target as HTMLElement;
+      if (target.closest('.compare-delta, .compare-pct')) {
+        this._showPercent = !this._showPercent;
+        target.closest('table')!.classList.toggle('show-percent', this._showPercent);
+        return;
+      }
+      const button = target.closest<HTMLButtonElement>('.compare-group-toggle');
       if (!button) return;
       const category = button.dataset.category as Category;
-      const collapsed = !this._collapsed.has(category);
-      if (collapsed) this._collapsed.add(category);
-      else this._collapsed.delete(category);
+      const collapsed = this._expanded.has(category);
+      if (collapsed) this._expanded.delete(category);
+      else this._expanded.add(category);
       button.closest('tbody')!.classList.toggle('collapsed', collapsed);
       button.setAttribute('aria-expanded', String(!collapsed));
     });
@@ -140,18 +167,19 @@ export class HistoryCompareView {
 
   _resultHtml({ from, to, rows, groups, unchangedCount }: Comparison): string {
     const total = `<tr class="compare-total"><td>${esc(I18n.t('history.compareTotal'))}</td>` +
-      valueCell(from) + valueCell(to) + deltaCell(to.gross - from.gross, to.net - from.net) + '</tr>';
+      valueCell(from) + valueCell(to) + deltaCells(to.gross - from.gross, to.net - from.net, from) + '</tr>';
     const notes = [
       rows.length ? '' : I18n.t('history.compareNone'),
       unchangedCount ? I18n.t('history.compareUnchanged', { count: unchangedCount }) : '',
-      I18n.t('history.compareNote')
+      I18n.t(this._constantEuros ? 'history.compareNoteConstant' : 'history.compareNote')
     ].filter(Boolean).map(n => `<p class="variations-foot">${esc(n)}</p>`).join('');
-    return `<div class="variations-scroll"><table class="variations-table compare-table">
+    return `<div class="variations-scroll"><table class="variations-table compare-table${this._showPercent ? ' show-percent' : ''}">
       <thead><tr><th>${esc(I18n.t('history.compareAsset'))}</th>
         <th>${formatDate(from.date)}</th><th>${formatDate(to.date)}</th>
-        <th>${esc(I18n.t('history.varDelta'))}</th></tr></thead>
+        <th class="compare-delta">${esc(I18n.t('history.varDelta'))}</th>
+        <th class="compare-pct">%</th></tr></thead>
       <tbody>${total}${this._grouped ? '' : rows.map(assetRow).join('')}</tbody>
-      ${this._grouped ? groups.map(g => groupBody(g, this._collapsed.has(g.category))).join('') : ''}
-    </table></div>${notes}`;
+      ${this._grouped ? groups.map(g => groupBody(g, !this._expanded.has(g.category))).join('') : ''}
+    </table></div><p class="variations-foot compare-hint">${esc(I18n.t('history.comparePercentHint'))}</p>${notes}`;
   }
 }

@@ -590,9 +590,32 @@
   display: none;
 }
 
+.compare-hint {
+  display: none;
+}
+
 /* All four columns must fit a phone screen: the difference is the point of
    the table, so it cannot sit behind a horizontal scroll. */
 @media (max-width: 768px) {
+  /* One of the difference / percentage columns at a time. */
+  .compare-table .compare-pct,
+  .compare-table.show-percent .compare-delta {
+    display: none;
+  }
+
+  .compare-table.show-percent .compare-pct {
+    display: table-cell;
+  }
+
+  .compare-delta,
+  .compare-pct {
+    cursor: pointer;
+  }
+
+  .compare-hint {
+    display: block;
+  }
+
   .variations-table.compare-table {
     min-width: 0;
     font-size: var(--font-size-xs);

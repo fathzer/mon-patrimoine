@@ -676,8 +676,16 @@ export class AppStore extends EventBus<AppStoreEvents> {
    * @param first one date (YYYY-MM-DD).
    * @param second the other date (YYYY-MM-DD).
    * @param placements placements to compare; defaults to all.
+   * @param factorFor display factor applied to the amounts of a date, to
+   *   compare in constant euros; a value unchanged in nominal terms then
+   *   differs. Defaults to nominal amounts.
    */
-  compareValues(first: string, second: string, placements: BasePlacement[] = this.state.placements): Comparison {
+  compareValues(
+    first: string,
+    second: string,
+    placements: BasePlacement[] = this.state.placements,
+    factorFor: (date: string) => number = () => 1
+  ): Comparison {
     const dates = [first, second].sort(compareDates);
     const context = dates.map(date => ({ profile: this.getTaxProfileAt(date), now: new Date(`${date}T12:00:00`) }));
     const totals = dates.map(date => ({ date, gross: 0, net: 0 }));
@@ -688,8 +696,10 @@ export class AppStore extends EventBus<AppStoreEvents> {
     for (const placement of placements) {
       const series = placement.getDataSeriesAt(dates);
       const [before, after] = dates.map((date, j): ComparisonSide | null => {
-        const value = this._evaluateState(series[j], context[j].profile, context[j].now);
-        if (value == null) return null;
+        const nominal = this._evaluateState(series[j], context[j].profile, context[j].now);
+        if (nominal == null) return null;
+        const factor = factorFor(date);
+        const value = { gross: nominal.gross * factor, net: nominal.net * factor };
         totals[j].gross += value.gross;
         totals[j].net += value.net;
         const recordedOn = placement.getHistoryDates().filter(d => d <= date).pop() ?? date;
