@@ -1,6 +1,5 @@
 {
   "name": "mon-patrimoine",
-  "version": "1.0.0",
   "devDependencies": {
     "bun-types": "^1.4.2",
     "typescript": "^7.0.2"
