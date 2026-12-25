@@ -382,6 +382,71 @@ describe("AppStore getSummaryAt", () => {
   });
 });
 
+describe("AppStore compareValues (two-date comparison)", () => {
+  const makeFilledStore = (): AppStore => {
+    const store = makeStore();
+    store.state.placements.push(
+      new TestPlacement({
+        id: "small", currentValue: 110, asOf: "2025-06-01",
+        history: [{ date: "2024-01-01", values: { currentValue: 100 } }]
+      }),
+      new TestPlacement({
+        id: "big", currentValue: 200, asOf: "2025-06-01",
+        history: [{ date: "2024-01-01", values: { currentValue: 500 } }]
+      }),
+      new TestPlacement({ id: "new", currentValue: 40, asOf: "2025-01-01" }),
+      new TestPlacement({ id: "closed", currentValue: 10, asOf: "2024-01-01", closedAt: "2025-01-01" }),
+      new TestPlacement({ id: "same", currentValue: 7, asOf: "2024-01-01" }),
+      new TestPlacement({ id: "later", currentValue: 9, asOf: "2026-01-01" })
+    );
+    return store;
+  };
+
+  it("lists differences, largest first, with the state dates used", () => {
+    const result = makeFilledStore().compareValues("2024-03-01", "2025-07-01");
+
+    expect(result.from).toEqual({ date: "2024-03-01", gross: 617, net: 617 });
+    expect(result.to).toEqual({ date: "2025-07-01", gross: 357, net: 357 });
+    expect(result.rows.map(r => [r.id, r.status, r.grossDelta])).toEqual([
+      ["big", "changed", -300],
+      ["new", "new", 40],
+      ["small", "changed", 10],
+      ["closed", "closed", -10]
+    ]);
+    expect(result.rows[0].before?.recordedOn).toBe("2024-01-01");
+    expect(result.rows[0].after?.recordedOn).toBe("2025-06-01");
+    expect(result.rows[1].before).toBeNull();
+    expect(result.unchangedCount).toBe(1);
+  });
+
+  it("groups by category, largest increase first, with whole-category totals", () => {
+    const store = makeFilledStore();
+    const byId = (id: string) => store.state.placements.find(p => p.id === id)!;
+    for (const id of ["big", "same"]) byId(id).getCategory = () => Category.OTHER;
+    const { groups } = store.compareValues("2024-03-01", "2025-07-01");
+
+    expect(groups.map(g => [g.category, g.grossDelta, g.rows.map(r => r.id)])).toEqual([
+      [Category.INVESTMENTS, 40, ["new", "small", "closed"]],
+      [Category.OTHER, -300, ["big"]]
+    ]);
+    // The unchanged placement counts in its category's totals.
+    expect(groups[1].from.gross).toBe(507);
+    expect(groups[1].to.gross).toBe(207);
+  });
+
+  it("accepts the dates in any order", () => {
+    const store = makeFilledStore();
+    expect(store.compareValues("2025-07-01", "2024-03-01")).toEqual(store.compareValues("2024-03-01", "2025-07-01"));
+  });
+
+  it("restricts the comparison to the given placements", () => {
+    const store = makeFilledStore();
+    const result = store.compareValues("2024-03-01", "2025-07-01", store.state.placements.slice(0, 1));
+    expect(result.rows.map(r => r.id)).toEqual(["small"]);
+    expect(result.to.gross).toBe(110);
+  });
+});
+
 describe("AppStore getValueSeries (history chart)", () => {
   const makeAuthedStore = (): AppStore => {
     const store = makeStore();

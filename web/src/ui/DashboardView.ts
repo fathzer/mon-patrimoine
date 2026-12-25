@@ -9,6 +9,7 @@ import { AssetTableView } from './AssetTableView.js';
 import { HistoryPanelView } from './HistoryPanelView.js';
 import { collectChartDates, HistoryChartView, type ChartPoint } from './HistoryChartView.js';
 import { HistoryVariationsView } from './HistoryVariationsView.js';
+import { HistoryCompareView } from './HistoryCompareView.js';
 import { getWarning } from '../i18n/commonTaxExplanations.js';
 import { authFailureExplanation } from './authFailure.js';
 import { providerNoticeHtml, providerAlertBannerHtml } from './providerNotices.js';
@@ -25,6 +26,7 @@ export class DashboardView {
   _historyPanelView: HistoryPanelView;
   _historyChartView: HistoryChartView;
   _variationsView: HistoryVariationsView;
+  _compareView: HistoryCompareView;
   _summary: GlobalSummary | null;
   _filterTotals: boolean;
   _breakdownVisible: boolean;
@@ -74,6 +76,7 @@ export class DashboardView {
     });
     this._historyChartView = new HistoryChartView({ onPickDate: (date) => this._onChartDatePick(date) });
     this._variationsView = new HistoryVariationsView();
+    this._compareView = new HistoryCompareView();
     this._layoutInitialized = false;
     this._mandatoryProfileOpen = false;
     this._connectState = 'picker';
@@ -359,6 +362,8 @@ export class DashboardView {
     this._historyChartView.render(chart, points, this._viewDate, this.store.state.annotations);
     const variations = this._pageContent?.querySelector('#history-variations') as HTMLElement | null;
     if (variations) this._variationsView.render(variations, nominal, index);
+    const compare = this._pageContent?.querySelector('#history-compare') as HTMLElement | null;
+    if (compare) this._compareView.render(compare, (from, to) => this.store.compareValues(from, to, placements));
   }
 
   /** A click on the chart picks the clicked date into the history date field. */

@@ -5,6 +5,7 @@ import type { HouseholdData } from '../fiscality/Household.js';
 import { PlacementFactory } from '../placements/PlacementFactory.js';
 import type { BasePlacement, PlacementData, Evaluation } from '../placements/BasePlacement.js';
 import type { FiscalProfile } from '../fiscality/TaxCalculator.js';
+import type { Category } from './Categories.js';
 import type { StorageManager, SyncStatus } from 'ts-cloud-storage-manager';
 import { ReadOnlyProvider } from 'ts-cloud-storage-manager';
 
@@ -15,6 +16,49 @@ export const DEMO_DATA_URL =
 export interface EvaluationEntry {
   instance: BasePlacement;
   evaluation: Evaluation & { netValue: number };
+}
+
+/** A placement's value at one side of a comparison. */
+export interface ComparisonSide {
+  gross: number;
+  net: number;
+  /** Date of the recorded state in force at the compared date. */
+  recordedOn: string;
+}
+
+export interface ComparisonRow {
+  id: string;
+  label: string;
+  institution: string;
+  category: Category;
+  /** Null when the placement had no state at that date (not tracked yet, or closed). */
+  before: ComparisonSide | null;
+  after: ComparisonSide | null;
+  status: 'new' | 'closed' | 'changed';
+  grossDelta: number;
+  netDelta: number;
+}
+
+/** One asset category of a comparison. */
+export interface ComparisonGroup {
+  category: Category;
+  /** Category totals, unchanged placements included. */
+  from: { gross: number; net: number };
+  to: { gross: number; net: number };
+  grossDelta: number;
+  netDelta: number;
+  /** Differing placements of the category, largest gross increase first. */
+  rows: ComparisonRow[];
+}
+
+export interface Comparison {
+  from: { date: string; gross: number; net: number };
+  to: { date: string; gross: number; net: number };
+  /** Placements whose value differs, largest gross difference first. */
+  rows: ComparisonRow[];
+  /** Categories holding a difference, largest gross increase first. */
+  groups: ComparisonGroup[];
+  unchangedCount: number;
 }
 
 export interface BreakdownEntry {
@@ -601,18 +645,101 @@ export class AppStore extends EventBus<AppStoreEvents> {
       let gross = 0;
       let net = 0;
       for (const series of perPlacement) {
-        const data = series[j];
-        if (data == null) continue;
-        try {
-          const evaluation = PlacementFactory.create(data).getEvaluation(profile, now);
-          gross += evaluation.grossValue || 0;
-          net += (evaluation.netValueBeforeIR ?? 0) - (evaluation.imposition ?? 0);
-        } catch {
-          // A placement whose module failed to load is skipped, not fatal.
-        }
+        const value = this._evaluateState(series[j], profile, now);
+        if (value == null) continue;
+        gross += value.gross;
+        net += value.net;
       }
       return { date, gross, net };
     });
+  }
+
+  /** Gross/net value of a reconstructed state, or null when there is none. */
+  _evaluateState(data: PlacementData | null, profile: FiscalProfile, now: Date): { gross: number; net: number } | null {
+    if (data == null) return null;
+    try {
+      const evaluation = PlacementFactory.create(data).getEvaluation(profile, now);
+      return {
+        gross: evaluation.grossValue || 0,
+        net: (evaluation.netValueBeforeIR ?? 0) - (evaluation.imposition ?? 0)
+      };
+    } catch {
+      // A placement whose module failed to load is skipped, not fatal.
+      return null;
+    }
+  }
+
+  /**
+   * Per-placement differences between two dates (given in any order), valued
+   * like the history chart so the totals match it. Differences are raw: no
+   * attempt is made to tell transfers or deposits from performance.
+   * @param first one date (YYYY-MM-DD).
+   * @param second the other date (YYYY-MM-DD).
+   * @param placements placements to compare; defaults to all.
+   */
+  compareValues(first: string, second: string, placements: BasePlacement[] = this.state.placements): Comparison {
+    const dates = [first, second].sort(compareDates);
+    const context = dates.map(date => ({ profile: this.getTaxProfileAt(date), now: new Date(`${date}T12:00:00`) }));
+    const totals = dates.map(date => ({ date, gross: 0, net: 0 }));
+    const rows: ComparisonRow[] = [];
+    let unchangedCount = 0;
+    const groups = new Map<Category, ComparisonGroup>();
+
+    for (const placement of placements) {
+      const series = placement.getDataSeriesAt(dates);
+      const [before, after] = dates.map((date, j): ComparisonSide | null => {
+        const value = this._evaluateState(series[j], context[j].profile, context[j].now);
+        if (value == null) return null;
+        totals[j].gross += value.gross;
+        totals[j].net += value.net;
+        const recordedOn = placement.getHistoryDates().filter(d => d <= date).pop() ?? date;
+        return { ...value, recordedOn };
+      });
+      if (before == null && after == null) continue;
+
+      const category = placement.getCategory();
+      let group = groups.get(category);
+      if (group == null) {
+        group = { category, from: { gross: 0, net: 0 }, to: { gross: 0, net: 0 }, grossDelta: 0, netDelta: 0, rows: [] };
+        groups.set(category, group);
+      }
+      group.from.gross += before?.gross ?? 0;
+      group.from.net += before?.net ?? 0;
+      group.to.gross += after?.gross ?? 0;
+      group.to.net += after?.net ?? 0;
+
+      const grossDelta = (after?.gross ?? 0) - (before?.gross ?? 0);
+      const netDelta = (after?.net ?? 0) - (before?.net ?? 0);
+      let status: ComparisonRow['status'] = 'changed';
+      if (before == null) status = 'new';
+      else if (after == null) status = 'closed';
+      // Half a cent: below that, a difference is floating-point noise.
+      if (status === 'changed' && Math.abs(grossDelta) < 0.005 && Math.abs(netDelta) < 0.005) {
+        unchangedCount++;
+        continue;
+      }
+      const row: ComparisonRow = {
+        id: placement.id, label: placement.label, institution: placement.institution, category,
+        before, after, status, grossDelta, netDelta
+      };
+      rows.push(row);
+      group.rows.push(row);
+    }
+
+    rows.sort((a, b) => Math.abs(b.grossDelta) - Math.abs(a.grossDelta) || Math.abs(b.netDelta) - Math.abs(a.netDelta));
+    // Signed order (unlike `rows`): the biggest increase comes first, the
+    // biggest decrease last.
+    const byIncrease = (a: { grossDelta: number; netDelta: number }, b: { grossDelta: number; netDelta: number }): number =>
+      b.grossDelta - a.grossDelta || b.netDelta - a.netDelta;
+    const changedGroups = [...groups.values()].filter(g => g.rows.length > 0);
+    for (const group of changedGroups) {
+      group.grossDelta = group.to.gross - group.from.gross;
+      group.netDelta = group.to.net - group.from.net;
+      group.rows.sort(byIncrease);
+    }
+    changedGroups.sort(byIncrease);
+
+    return { from: totals[0], to: totals[1], rows, groups: changedGroups, unchangedCount };
   }
 
   /** All years holding a recorded profile point, ascending. */

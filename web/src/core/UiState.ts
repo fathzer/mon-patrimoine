@@ -6,6 +6,10 @@ export interface UiStateData {
   filterTotals: boolean;
   historyVisible: boolean;
   historyVariationsOpen: boolean;
+  /** Whether the two-date comparison block is unfolded (persisted). */
+  historyCompareOpen: boolean;
+  /** Whether the comparison is grouped by asset category (persisted). */
+  historyCompareGrouped: boolean;
   /** Whether the history chart block is unfolded (persisted). */
   historyChartOpen: boolean;
   showClosedPlacements: boolean;
@@ -38,6 +42,8 @@ export class UiState {
         filterTotals: typeof parsed.filterTotals === 'boolean' ? parsed.filterTotals : false,
         historyVisible: typeof parsed.historyVisible === 'boolean' ? parsed.historyVisible : false,
         historyVariationsOpen: typeof parsed.historyVariationsOpen === 'boolean' ? parsed.historyVariationsOpen : true,
+        historyCompareOpen: typeof parsed.historyCompareOpen === 'boolean' ? parsed.historyCompareOpen : false,
+        historyCompareGrouped: typeof parsed.historyCompareGrouped === 'boolean' ? parsed.historyCompareGrouped : false,
         historyChartOpen: typeof parsed.historyChartOpen === 'boolean' ? parsed.historyChartOpen : true,
         showClosedPlacements: typeof parsed.showClosedPlacements === 'boolean' ? parsed.showClosedPlacements : false,
         inflationSource: typeof parsed.inflationSource === 'string' ? parsed.inflationSource : null,
@@ -66,6 +72,8 @@ export class UiState {
       filterTotals: false,
       historyVisible: false,
       historyVariationsOpen: true,
+      historyCompareOpen: false,
+      historyCompareGrouped: false,
       historyChartOpen: true,
       showClosedPlacements: false,
       inflationSource: null,
